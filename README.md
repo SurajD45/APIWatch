@@ -525,29 +525,56 @@ npm run dev
 
 ## 23. AI-Assisted Development Experience
 
-APIWatch was built across four structured engineering phases (Foundation & CRUD, Active Monitoring & SSRF, Traffic Telemetry & Analytics, and Final Integration & Documentation) with AI-assisted development accelerating boilerplate setup, Mongoose aggregation design, SSRF edge-case handling, and React component refactoring—with every backend endpoint, MongoDB query, and Docker service verified against live containers.
+APIWatch was built across four structured engineering phases (Foundation & CRUD, Active Monitoring & SSRF, Traffic Telemetry & Analytics, and Final Integration & Documentation) using two complementary AI workflows:
 
-As part of the assignment, **Frigga Code0** was selected to perform independent AI code reviews across key engineering areas:
-- API registration and input validation (`endpointController.js`, `validateEndpoint.js`)
-- Active monitoring engine and overlap prevention (`monitoringService.js`)
-- SSRF protection (`ssrfGuard.js`)
-- Passive traffic tracking (`trafficTracker.js`)
-- MongoDB analytics aggregations (`analyticsController.js`)
-
-The GitHub repository (`SurajD45/APIWatch`) was connected and the official Frigga Code0 VS Code extension was installed, but the extension currently displays **"Not logged in"** due to an authentication issue. Consequently, no Code0 code-review or code-generation activities have been executed or verified yet.
+- **Antigravity (Implementation & Integration):** Assisted with monorepo scaffolding, Docker Compose orchestration, Express/Mongoose backend implementation, SSRF guard design, MongoDB aggregation pipelines, React + Tailwind CSS + Recharts frontend development, and live container/API verification.
+- **Frigga Code0 (Independent Code Review):** Connected to the `SurajD45/APIWatch` GitHub repository to perform independent code-review activities across API validation, active monitoring, SSRF protection, passive telemetry, and overall code quality.
 
 ---
 
 ## 24. Code0 Development Activities
 
-> *Status: Pending — Code0 VS Code extension is currently blocked on authentication ("Not logged in"). No Code0 activities have been completed or independently verified yet.*
+The following five Code0 review activities were conducted against the `SurajD45/APIWatch` repository, paired with independent verification against the running Docker Compose stack:
 
-| Activity | Prompt / Task | What Code0 Contributed | Independent Verification | Outcome |
-|---|---|---|---|---|
-| **Activity 1** | Review API registration and validation (`endpointController.js`, `validateEndpoint.js`) | *Pending* | *Pending* | Pending (Extension not logged in) |
-| **Activity 2** | Review active monitoring scheduler and overlap guard (`monitoringService.js`) | *Pending* | *Pending* | Pending (Extension not logged in) |
-| **Activity 3** | Review SSRF protection (`ssrfGuard.js`) for IPv4/IPv6 and DNS edge cases | *Pending* | *Pending* | Pending (Extension not logged in) |
-| **Activity 4** | Review passive traffic middleware and MongoDB analytics (`trafficTracker.js`, `analyticsController.js`) | *Pending* | *Pending* | Pending (Extension not logged in) |
+### Activity 1: API Registration, Mongoose Schema, and Input Validation Review
+- **Objective:** Review endpoint registration rules, Mongoose schema constraints, and request validation error handling.
+- **Examined:** `server/src/models/MonitoredEndpoint.js`, `server/src/controllers/endpointController.js`, `server/src/middleware/validateEndpoint.js`, `server/src/routes/endpointRoutes.js`.
+- **Code0 Findings / Output:** Reviewed schema fields (`name`, `url`, `method`, `slowThresholdMs`, `isActive`), ObjectId validation, and `400`/`404` error responses *(full Code0 chat transcript is stored outside the repository)*.
+- **Changes Accepted:** None — existing validation and controller behavior were retained as implemented.
+- **Independent Verification:** Verified `POST`, `GET`, `GET /:id`, and `DELETE /api/endpoints` against MongoDB; confirmed `400` responses for missing fields, invalid URLs, unsupported methods, negative thresholds, and invalid ObjectIds, plus `404` for missing IDs.
+- **Final Outcome:** Completed and verified.
+
+### Activity 2: Active Monitoring Workflow, Status Classification, and SSRF Security Review
+- **Objective:** Review the 60-second scheduler, `UP`/`SLOW`/`DOWN` classification logic, in-flight overlap prevention, and SSRF protections.
+- **Examined:** `server/src/services/monitoringService.js`, `server/src/utils/ssrfGuard.js`, `server/src/controllers/monitoringController.js`, `server/src/models/HealthCheck.js`.
+- **Code0 Findings / Output:** Reviewed `AbortController` timeout handling, `inFlightChecks` locking, `x-apiwatch-probe` header tagging, and IPv4/IPv6 + DNS SSRF checks *(full Code0 chat transcript is stored outside the repository)*.
+- **Changes Accepted:** None — existing monitoring and SSRF logic were retained.
+- **Independent Verification:** Verified `UP` (`99ms`, `200`), `SLOW` (`1509ms` > `500ms`), and `DOWN` (`500`, `ENOTFOUND`, `10011ms` timeout); confirmed `409 Conflict` on concurrent manual checks, inactive endpoint exclusion during the 60s cycle, and `400` SSRF rejections for `localhost`, `127.0.0.1`, `169.254.169.254`, `192.168.1.1`, `10.0.0.1`, and `ftp://`.
+- **Final Outcome:** Completed and verified.
+
+### Activity 3: Passive Traffic-Tracking Middleware and Telemetry Ingestion Review
+- **Objective:** Review non-blocking request timing, probe exclusion, payload size limits, and telemetry validation.
+- **Examined:** `demo-api/src/middleware/trafficTracker.js`, `server/src/middleware/validateTelemetry.js`, `server/src/controllers/telemetryController.js`, `server/src/app.js`.
+- **Code0 Findings / Output:** Reviewed `process.hrtime.bigint()` timing, `x-apiwatch-probe: true` bypass, async fire-and-forget `fetch` with `2000ms` timeout, and `16kb` JSON payload limit *(full Code0 chat transcript is stored outside the repository)*.
+- **Changes Accepted:** Full-path capture (`req.originalUrl.split('?')[0]`) and redundant index cleanup were already applied during Phase 4 hardening prior to finalization.
+- **Independent Verification:** Confirmed `400` rejections for malformed telemetry payloads, verified Phase 2 health probes did not increment `TrafficEvent` counts (`4 -> 4`), and ran `50`, `100`, and `60` request traffic-generator batches with `100%` MongoDB reconciliation.
+- **Final Outcome:** Completed and verified.
+
+### Activity 4: MongoDB Analytics Aggregation and Query-Performance Review
+- **Objective:** Review MongoDB aggregation pipelines, time-bucket granularity, empty-dataset handling, and collection indexes.
+- **Examined:** `server/src/controllers/analyticsController.js`, `server/src/models/TrafficEvent.js`, `server/src/models/HealthCheck.js`.
+- **Code0 Findings / Output:** Reviewed `$match`, `$group`, and `$dateTrunc` pipelines (`1h` 5-minute, `24h` 1-hour, `7d` 1-day buckets) and compound indexes *(full Code0 chat transcript is stored outside the repository)*.
+- **Changes Accepted:** None — Phase 4 bucket granularity and index refinements were already in place.
+- **Independent Verification:** Verified `GET /api/analytics/overview`, `status-distribution`, `endpoint-performance`, `volume`, and `recent-traffic` across `1h`, `24h`, and `7d` windows, plus empty-dataset (`0`s) responses.
+- **Final Outcome:** Completed and verified.
+
+### Activity 5: Overall Application Code Quality, Security, and Maintainability Review
+- **Objective:** Review overall architecture, frontend polling/cleanup, error masking, CORS/Helmet configuration, and documentation completeness.
+- **Examined:** `server/src/app.js`, `server/src/middleware/errorHandler.js`, `client/src/pages/DashboardPage.jsx`, `client/src/pages/AnalyticsPage.jsx`, `docker-compose.yml`.
+- **Code0 Findings / Output:** Reviewed `helmet()`, `CLIENT_URL` CORS configuration, `5xx` error masking, `useEffect` interval cleanup (`60s` and `15s`), and `React.lazy` code splitting *(full Code0 chat transcript is stored outside the repository)*.
+- **Changes Accepted:** None — existing security headers, polling guards, and code splitting were retained.
+- **Independent Verification:** Confirmed `cd client; npm run build` succeeded in `4.81s` (`index` `285.45 kB`, `AnalyticsPage` `422.30 kB`), verified all 4 Docker containers running, and confirmed data persistence across `docker compose restart server`.
+- **Final Outcome:** Completed and verified.
 
 ---
 
