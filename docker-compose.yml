@@ -1,0 +1,83 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: apiwatch-mongo
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - apiwatch-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: apiwatch-server
+    restart: unless-stopped
+    ports:
+      - "${SERVER_PORT:-5000}:5000"
+    environment:
+      - PORT=5000
+      - MONGO_URI=${MONGO_URI:-mongodb://mongo:27017/apiwatch}
+      - CLIENT_URL=${CLIENT_URL:-http://localhost:5173}
+      - NODE_ENV=${NODE_ENV:-development}
+      - MONITOR_INTERVAL_MS=${MONITOR_INTERVAL_MS:-60000}
+      - MONITOR_TIMEOUT_MS=${MONITOR_TIMEOUT_MS:-10000}
+      - SSRF_ALLOWLIST_HOSTS=${SSRF_ALLOWLIST_HOSTS:-demo-api}
+    volumes:
+      - ./server:/app
+      - /app/node_modules
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - apiwatch-network
+
+  demo-api:
+    build:
+      context: ./demo-api
+      dockerfile: Dockerfile
+    container_name: apiwatch-demo-api
+    restart: unless-stopped
+    ports:
+      - "${DEMO_API_PORT:-5001}:5001"
+    environment:
+      - PORT=5001
+      - NODE_ENV=${NODE_ENV:-development}
+      - SERVICE_NAME=${DEMO_SERVICE_NAME:-demo-api}
+      - TELEMETRY_INGEST_URL=${TELEMETRY_INGEST_URL:-http://server:5000/api/telemetry/ingest}
+    volumes:
+      - ./demo-api:/app
+      - /app/node_modules
+    networks:
+      - apiwatch-network
+
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: apiwatch-client
+    restart: unless-stopped
+    ports:
+      - "${CLIENT_PORT:-5173}:5173"
+    environment:
+      - VITE_API_BASE_URL=${VITE_API_BASE_URL:-http://localhost:5000}
+    volumes:
+      - ./client:/app
+      - /app/node_modules
+    depends_on:
+      - server
+    networks:
+      - apiwatch-network
+
+volumes:
+  mongo_data:
+
+networks:
+  apiwatch-network:
+    driver: bridge
